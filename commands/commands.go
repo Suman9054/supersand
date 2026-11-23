@@ -2,8 +2,9 @@ package comands
 
 import (
 	"fmt"
-	model "github.com/suman9054/supersand/model"
 	"os"
+
+	model "github.com/suman9054/supersand/model"
 
 	"github.com/suman9054/supersand/store"
 )
@@ -138,4 +139,14 @@ func (c *comands) DeletSecret(id [16]byte) error {
 	}
 
 	return nil
+}
+
+func (c *comands) GetLogs(id [16]byte) ([]byte, error) {
+	var deflogs []byte
+	data, err := os.ReadFile(c.logpath)
+
+	if err != nil {
+		return deflogs, err
+	}
+	return data, nil
 }

@@ -38,6 +38,11 @@ const (
 	TypeSecretsData
 	TypeSessionsData
 	TypeDelete
+
+	// Aliases used by older tests; map to the canonical RecordType values.
+	TypeData       = TypeUserData
+	TypeCommit     = TypeSecretsData
+	TypeCheckpoint = TypeSessionsData
 )
 
 var (

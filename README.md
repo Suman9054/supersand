@@ -1,93 +1,75 @@
 # Supersand ⚡
 
-A **lightweight, ultra-fast Linux container runtime** built from scratch in Go. Designed for serverless, edge computing, and high-performance container isolation.
+A lightweight Linux sandbox runtime built from scratch in Go. Supersand runs both sandboxes and pods as KVM microVMs, with file and network I/O handled by VirtIO, and a small Linux kernel sitting on top of KVM for an extra layer of isolation. A legacy namespace-based jailer (`process/container`) is kept as an additional protection layer.
 
-Supersand bypasses traditional high-level container runtimes (runc, containerd) and interfaces directly with Linux kernel primitives—namespaces, `pivot_root`, cgroups v2—delivering **minimal cold-start latency** and **razor-sharp isolation**.
+Supersand exposes a QUIC-based API for clients to run commands remotely. Both **Sandbox** and **Pod** are microKVMs — there is no container-based execution.
 
 > [!WARNING]
-> **Early Stage Development**: Supersand is actively evolving with sharp edges, experimental components, and frequent breaking changes. Not recommended for production use yet.
+> **Early Stage Development**: Supersand is actively evolving. Not recommended for production use yet.
 
 ---
 
-## 🚀 Why Supersand?
+## Architecture
 
-| Feature | Benefit |
-|---------|---------|
-| **Direct Kernel Interface** | Skip container runtime overhead for faster startup |
-| **Serverless-First Design** | Pre-warmed worker pools eliminate cold starts |
-| **Minimal Dependencies** | ~98% Go, no heavy runtime bloat |
-| **Microsecond Isolation** | Hardware-level namespaces + cgroups v2 enforcement |
-| **gRPC Control Planes** | Modern, efficient container management |
+Both workload types run inside KVM:
 
----
+```
+Guest (small Linux kernel)
+    └─ VirtIO: file I/O, network I/O
+    └─ KVM
+        └─ Host kernel
+```
 
-## ⚙️ Core Capabilities
-
-### Serverless Architecture & Security
-- Designed for serverless execution with robust container security
-- Strong Linux kernel isolation via namespaces
-- Pre-configured container setups powered by a warm worker pool
-
-### Optimized Response Times
-- First-response time optimization
-- Minimal cold-start latency
-- Warm worker pool for instant spawning
-
-### Low-Level Isolation
-- Spawns containers by re-executing binaries into isolated namespaces
-- Isolated UTS, network, IPC, PID, and mount namespaces
-- Custom rootfs construction with BusyBox layering
-
-### PTY-Driven Execution & Resource Control
-- Allocates pseudo-terminals (PTYs) with automated sentinel filtering
-- Strict CPU, memory, and PID enforcement via cgroups v2
-- Fine-grained resource limits
-
-### Networking & APIs
-- Container gRPC control planes
-- Modern API-first design
+- **KVM** provides the VM boundary for every sandbox and pod.
+- **VirtIO** handles disk and network I/O between guest and host.
+- **process/container** is the legacy namespace jailer, preserved as an extra jail inside the KVM path.
+- **store/** is the key-value backing store (WAL, bloom filter, LFU cache) used for session and snapshot state.
+- **server/** exposes the QUIC API for remote command execution.
 
 ---
 
-## 🏗️ Architecture
+## Features
 
-Supersand consists of:
-
-- **Container Spawner**: Direct kernel interface for namespace creation
-- **Warm Worker Pool**: Pre-forked processes for zero-latency startup
-- **Resource Controller**: cgroups v2-based CPU/memory/PID enforcement
-- **gRPC Service**: Remote container management
-- **PTY Manager**: Terminal emulation and I/O multiplexing
-
-**Design Philosophy**: Simplicity, performance, and explicit control over convenience.
+- KVM-based sandbox creation (microVM)
+- KVM-based pod creation (microVM — not a container)
+- VirtIO for file and network I/O
+- Small guest Linux kernel on top of KVM for added isolation
+- Legacy namespace jailer as an extra protection layer
+- First-session snapshot and restore
+- QUIC-based API to run commands from any client
 
 ---
 
-## 🔄 Roadmap
+## Build
 
-- [ ] **Async Worker Pool**: Epoll-based worker pool for optimized task handoff
-- [ ] **File-Backed LRU Cache**: Disk spilling for session/process data
-- [ ] **Container Pre-Forking**: Zygote-style mechanisms for lower-latency startup
-- [ ] **Network Egress Routing**: nftables integration for traffic control
-- [ ] **Service Completion**: Full gRPC implementation + Biscuit token auth
+```bash
+make build
+```
 
----
-
-## 📊 Performance Characteristics
-
-- **Container Startup**: <50ms (pre-warmed)
-- **Memory Overhead**: ~10MB per container
-- **Namespace Creation**: Native kernel speed (no intermediaries)
-- **cgroups v2 Enforcement**: Real-time resource limits
+Requires Go 1.27+. Running KVM sandboxes requires root and `/dev/kvm` access.
 
 ---
 
-## 💬 Get Involved
+## Project Layout
 
-- **Questions?** Open a GitHub Discussion
-- **Found a bug?** File an Issue
-- **Have an idea?** Suggest it in Discussions
+```
+supersand/
+├── main.go                 # Entrypoint
+├── makefile                # Build targets
+├── go.mod / go.sum         # Go module
+├── proto/                  # Protobuf schemas
+├── model/                  # Generated protobuf code
+├── store/                  # Key-value store (WAL, bloom filter, LFU cache)
+├── process/
+│   ├── kvm/                # KVM microVM execution (sandbox and pod path)
+│   └── container/          # Legacy namespace jailer
+├── healper/                # Utilities (banner, RAM calc)
+├── server/                 # QUIC API stub
+├── menager/                # Manager stub
+├── commands/               # Command stubs
+└── template/               # BusyBox rootfs template
+```
 
 ---
 
-**Built with ❤️ for container enthusiasts and performance junkies.**
+**Built with ❤️ for container and virtualization enthusiasts.**
