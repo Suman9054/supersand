@@ -67,7 +67,6 @@ supersand/
 ├── server/                 # QUIC API stub
 ├── menager/                # Manager stub
 ├── commands/               # Command stubs
-└── template/               # BusyBox rootfs template
 ```
 
 ---
