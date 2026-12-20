@@ -24,7 +24,6 @@ type ContainerProcess struct {
 // Sandbox defines the interface for managing containerized processes.
 type Sandbox interface {
 	CreateNewNamespaceContainer() (error, ContainerConf)
-	SetupNetwork() error
 }
 
 // NewSandbox returns a new ContainerProcess that implements the Sandbox interface.

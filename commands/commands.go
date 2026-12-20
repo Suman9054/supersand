@@ -150,3 +150,9 @@ func (c *comands) GetLogs(id [16]byte) ([]byte, error) {
 	}
 	return data, nil
 }
+
+func (c *comands) Getlogsstream(id [16]byte) {
+
+}
+
+func (c *comands) WriteLinuxCommands(id [16]byte) {}

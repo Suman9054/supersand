@@ -27,12 +27,8 @@ type ContainerConf struct {
 func (s *ContainerProcess) CreateNewNamespaceContainer() (error, ContainerConf) {
 	s.id = uuid.New()
 	var v ContainerConf
-	rootfs, err := s.SetupFilesystem()
-	if err != nil {
-		return err, v
-	}
 
-	cmd := exec.Command("/proc/self/exe", "child", rootfs)
+	cmd := exec.Command("/proc/self/exe", "child")
 
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Cloneflags: syscall.CLONE_NEWUTS |
@@ -80,11 +76,6 @@ func (s *ContainerProcess) CreateNewNamespaceContainer() (error, ContainerConf) 
 		_ = cmd.Wait()
 		_ = ptx.Close()
 		return fmt.Errorf("child exited during setup with no diagnostic (likely signaled)"), v
-	}
-
-	if err := s.setupCgroup(); err != nil {
-		// Non-fatal: log and continue; container still runs without limits.
-		slog.Warn("cgroup setup failed", "error", err)
 	}
 
 	// Watch for unexpected container death in the background.
