@@ -11,8 +11,8 @@ import (
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "child" {
-
-		if err := container.Runcontainer(os.Args[2]); err != nil {
+		// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+		if err := container.Runcontainer(); err != nil {
 			// Write directly to stderr so the Parent PTY can catch it
 			fmt.Println("something is went wrong", err)
 		}

@@ -18,7 +18,7 @@ run-sudo: build
 
 clean:
 	rm -rf $(build_dir)
-.PHONY: all build run run-sudo clean proto	build-rs
+.PHONY: all build run run-sudo clean proto
 
 proto:
 	mkdir -p model
@@ -28,9 +28,7 @@ proto:
 		--go_opt=paths=source_relative \
 		proto/*.proto
 
-build-rs:
-	cd ./zygote	&&	$(cro)	build	
-	cp	zygote/target/debug/zygote	./$(build_dir)
+# it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents (removed dead build-rs target for deleted zygote/)
 
 
 
