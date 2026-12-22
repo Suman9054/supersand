@@ -1,4 +1,8 @@
-# Supersand ⚡
+<p align="center">
+  <img src="assets/supersand_logo.png" alt="Supersand logo" width="220">
+</p>
+
+<h1 align="center">Supersand ⚡</h1>
 
 A lightweight Linux sandbox runtime built from scratch in Go. Supersand runs both sandboxes and pods as KVM microVMs, with file and network I/O handled by VirtIO, and a small Linux kernel sitting on top of KVM for an extra layer of isolation. A legacy namespace-based jailer (`process/container`) is kept as an additional protection layer.
 
@@ -67,6 +71,7 @@ supersand/
 ├── server/                 # QUIC API stub
 ├── menager/                # Manager stub
 ├── commands/               # Command stubs
+└── assets/                 # Logo and images
 ```
 
 ---
