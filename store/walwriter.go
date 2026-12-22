@@ -1,25 +1,24 @@
 package store
 
-import(
-  "sort"
+import (
+	"bufio"
+	"encoding/binary"
+	"fmt"
+	"hash/crc32"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
-  "hash/crc32"
-  "bufio"
-	"encoding/binary"
-  "os"
-	"path/filepath"
-  "fmt"
 )
 
+func (w *WAL) SetRecord(t RecordType, payload []byte, key [16]byte) error {
+	_, err := w.Write(t, payload, key)
 
-func(w *WAL) SetRecord(t RecordType, payload []byte,key [16]byte)error{
-   _,err:=w.Write(t,payload,key)
-
-	 if err !=nil{
-		 return fmt.Errorf("error in SetRecord:%w",err)
-	 }
-	 return nil
+	if err != nil {
+		return fmt.Errorf("error in SetRecord:%w", err)
+	}
+	return nil
 }
 
 // Write appends a record and returns its assigned sequence number.
@@ -28,7 +27,7 @@ func(w *WAL) SetRecord(t RecordType, payload []byte,key [16]byte)error{
 
 // i am changing the record format now the headr will store crc key offset tpe len. after the payload !importan what is the sequence number is it offset. no it is not offset ther is nothing that track the offset.
 
-func (w *WAL) Write(t RecordType, payload []byte,key [16]byte) (uint64, error) {
+func (w *WAL) Write(t RecordType, payload []byte, key [16]byte) (uint64, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -56,17 +55,17 @@ func (w *WAL) Write(t RecordType, payload []byte,key [16]byte) (uint64, error) {
 
 	seq := w.lastSeq + 1 // incrsing lastSeq
 
-
 	var hdr [headerSize]byte
-	crc := crc32.NewIEEE()
-	crc.Write([]byte{byte(t)})
-	crc.Write(payload)
-	sum := crc.Sum32()
-
-	binary.LittleEndian.PutUint32(hdr[0:4], sum)
 	hdr[4] = byte(t)
 	binary.LittleEndian.PutUint16(hdr[5:7], uint16(len(key)))
 	binary.LittleEndian.PutUint32(hdr[7:11], uint32(len(payload)))
+	crc := crc32.NewIEEE()
+	crc.Write(hdr[4:headerSize])
+	crc.Write(key[:])
+	crc.Write(payload)
+	sum := crc.Sum32()
+	binary.LittleEndian.PutUint32(hdr[0:4], sum)
+
 	var w1 int
 	var w2 int
 	var w3 int
@@ -74,17 +73,23 @@ func (w *WAL) Write(t RecordType, payload []byte,key [16]byte) (uint64, error) {
 	copy(keybuf, key[:])
 	w1, err := w.bw.Write(hdr[:])
 	if err != nil {
+		w.bw.Reset(w.active)
+		_ = w.active.Truncate(startOffset)
 		return 0, fmt.Errorf("wal: write header: %w", err)
 	}
 	if len(key) > 0 {
 		w2, err = w.bw.Write(keybuf)
 		if err != nil {
+			w.bw.Reset(w.active)
+			_ = w.active.Truncate(startOffset)
 			return 0, fmt.Errorf("wal: write error at key write: %w", err)
 		}
 	}
 	if len(payload) > 0 {
-		 w3, err = w.bw.Write(payload)
-		 if err != nil {
+		w3, err = w.bw.Write(payload)
+		if err != nil {
+			w.bw.Reset(w.active)
+			_ = w.active.Truncate(startOffset)
 			return 0, fmt.Errorf("wal: write payload: %w", err)
 		}
 	}
@@ -92,7 +97,7 @@ func (w *WAL) Write(t RecordType, payload []byte,key [16]byte) (uint64, error) {
 	w.curSize += int64(recLen)
 	w.lastSeq = seq
 	w.lastoffset += int64(w1 + w2 + w3)
-	w.offsetlookup[key] = startOffset
+	w.offsetlookup[key] = recordLoc{segID: w.curID, offset: startOffset}
 	// keep the bloom filter in sync so GetRecord can short-circuit absent keys
 	w.filter.add(key[:])
 
@@ -182,13 +187,16 @@ func (w *WAL) Truncate(seq uint64) error {
 	if w.closed {
 		return ErrClosed
 	}
+	if len(w.segments) == 0 {
+		return nil
+	}
 
 	keep := w.segments[len(w.segments)-1:] // never drop the active segment
 	var drop []segmentMeta
 	runningTotal := w.droppedSeq // global seq accounting must continue from what's already dropped, not restart at 0
 	var newDroppedSeq uint64 = w.droppedSeq
 	for _, s := range w.segments[:len(w.segments)-1] {
-		n, _, _,err := scanSegment(s.path)
+		n, _, _, err := scanSegment(s.path)
 		if err != nil {
 			return err
 		}
@@ -216,9 +224,16 @@ func (w *WAL) Truncate(seq uint64) error {
 	}
 	w.droppedSeq = newDroppedSeq
 
+	droppedIDs := make(map[uint64]struct{}, len(drop))
 	for _, s := range drop {
+		droppedIDs[s.id] = struct{}{}
 		if err := os.Remove(s.path); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("wal: remove segment %d: %w", s.id, err)
+		}
+	}
+	for k, loc := range w.offsetlookup {
+		if _, gone := droppedIDs[loc.segID]; gone {
+			delete(w.offsetlookup, k)
 		}
 	}
 	sort.Slice(keep, func(i, j int) bool { return keep[i].id < keep[j].id })
@@ -254,5 +269,3 @@ func listSegments(dir string) ([]segmentMeta, error) {
 	sort.Slice(segs, func(i, j int) bool { return segs[i].id < segs[j].id })
 	return segs, nil
 }
-
-
