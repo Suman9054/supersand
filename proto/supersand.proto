@@ -1,7 +1,6 @@
 syntax="proto3";
 package DataSchema;
-option go_package = "github.com/Suman9054/supersand/model;DataSchema";
-
+option go_package = "github.com/suman9054/supersand/model;DataSchema"; 
 
 //import "google/protobuf/timestamp.proto";
 //import "google/protobuf/duration.proto";
