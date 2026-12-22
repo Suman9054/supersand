@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
-	"time"
 
 	"github.com/creack/pty"
 	"github.com/google/uuid"
@@ -54,8 +53,13 @@ func (s *ContainerProcess) CreateNewNamespaceContainer() (error, ContainerConf) 
 		return fmt.Errorf("error starting container: %w", err), v
 	}
 
-	msg, _ := io.ReadAll(r)
+	msg, readErr := io.ReadAll(r)
 	r.Close()
+	if readErr != nil {
+		_ = cmd.Wait()
+		_ = ptx.Close()
+		return fmt.Errorf("error reading child readiness pipe: %w", readErr), v
+	}
 
 	if len(msg) > 0 {
 		// Child wrote an error before dying — surface it directly.
@@ -68,9 +72,7 @@ func (s *ContainerProcess) CreateNewNamespaceContainer() (error, ContainerConf) 
 	// cleanly (success — proceed), or it died with no write at all (e.g.
 	// killed by a signal, OOM, etc). Distinguish via Wait: if the process
 	// has already exited, ProcessState will be non-nil after Wait returns.
-	select {
-	case <-time.After(0):
-	}
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 	if err := cmd.Process.Signal(syscall.Signal(0)); err != nil {
 		// Process is already gone and wrote nothing — reap it and report.
 		_ = cmd.Wait()
@@ -90,6 +92,8 @@ func (s *ContainerProcess) CreateNewNamespaceContainer() (error, ContainerConf) 
 	}()
 
 	s.mu.Lock()
+	s.pid = cmd.Process.Pid
+	s.ptx = ptx
 	s.status = healper.Active
 	s.mu.Unlock()
 	return nil, ContainerConf{

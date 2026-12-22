@@ -2,6 +2,7 @@
 package container
 
 import (
+	"os"
 	"sync"
 
 	"github.com/containerd/cgroups/v3/cgroup2"
@@ -13,6 +14,7 @@ import (
 type ContainerProcess struct {
 	id              uuid.UUID
 	pid             int
+	ptx             *os.File // it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 	status          healper.Status
 	mu              sync.Mutex
 	veth            string

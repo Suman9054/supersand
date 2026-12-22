@@ -21,6 +21,9 @@ func Runcontainer() error {
 	if err := syscall.Mount("", "/", "", syscall.MS_PRIVATE|syscall.MS_REC, ""); err != nil {
 		fail("error making / private: %v", err)
 	}
+	if f := os.NewFile(3, "ready"); f != nil {
+		_ = f.Close()
+	}
 
 	return nil
 }
