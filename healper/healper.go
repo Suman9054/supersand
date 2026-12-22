@@ -2,11 +2,21 @@
 package healper
 
 import (
+	"crypto/pbkdf2"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
 	"fmt"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
+)
+
+const (
+	hashSaltLen = 16
+	hashKeyLen  = 32
+	hashIter    = 100_000
 )
 
 type Status int
@@ -78,4 +88,31 @@ func DecideLimits() int {
 		return 1
 	}
 	return maxContainers
+}
+
+// MakeHashWithSalt derives a salted PBKDF2-SHA256 hash of secretcode and returns salt || hash.
+func MakeHashWithSalt(secretcode string) ([]byte, error) {
+	salt := make([]byte, hashSaltLen)
+	if _, err := rand.Read(salt); err != nil {
+		return nil, err
+	}
+	dk, err := pbkdf2.Key(sha256.New, secretcode, salt, hashIter, hashKeyLen)
+	if err != nil {
+		return nil, err
+	}
+	return append(salt, dk...), nil
+}
+
+// VerifyHash checks secretcode against a stored salt || hash produced by MakeHashWithSalt.
+func VerifyHash(stored []byte, secretcode string) bool {
+	if len(stored) != hashSaltLen+hashKeyLen {
+		return false
+	}
+	salt := stored[:hashSaltLen]
+	want := stored[hashSaltLen:]
+	got, err := pbkdf2.Key(sha256.New, secretcode, salt, hashIter, hashKeyLen)
+	if err != nil {
+		return false
+	}
+	return subtle.ConstantTimeCompare(got, want) == 1
 }

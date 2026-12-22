@@ -1,15 +1,12 @@
 package comands
 
 import (
-	"crypto/pbkdf2"
-	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/google/uuid"
+	"github.com/suman9054/supersand/internal/auth"
 	model "github.com/suman9054/supersand/model"
 
 	"github.com/suman9054/supersand/store"
@@ -19,17 +16,10 @@ import (
 
 // supersand command's
 
-const (
-	pwSaltLen = 16
-	pwKeyLen  = 32
-	pwIter    = 100_000
-)
-
 type comands struct {
 	s          store.Storeapi
 	configpath string
 	logpath    string
-	usernames  map[string][16]byte
 }
 
 type user struct {
@@ -39,70 +29,38 @@ type user struct {
 }
 
 func newcomands(s store.Storeapi) *comands {
-	return &comands{s: s, usernames: make(map[string][16]byte)}
-}
-
-func hashPassword(password string) ([]byte, error) {
-	salt := make([]byte, pwSaltLen)
-	if _, err := rand.Read(salt); err != nil {
-		return nil, err
-	}
-	dk, err := pbkdf2.Key(sha256.New, password, salt, pwIter, pwKeyLen)
-	if err != nil {
-		return nil, err
-	}
-	return append(salt, dk...), nil
-}
-
-func verifyPassword(stored []byte, password string) bool {
-	if len(stored) != pwSaltLen+pwKeyLen {
-		return false
-	}
-	salt := stored[:pwSaltLen]
-	want := stored[pwSaltLen:]
-	got, err := pbkdf2.Key(sha256.New, password, salt, pwIter, pwKeyLen)
-	if err != nil {
-		return false
-	}
-	return subtle.ConstantTimeCompare(got, want) == 1
+	return &comands{s: s}
 }
 
 // user related comands
 
 func (c *comands) CreatNewuser(u user) error {
+
 	if u.id == ([16]byte{}) {
 		u.id = [16]byte(uuid.New())
 	}
-	pwHash, err := hashPassword(u.password)
+	pwHash, err := auth.HashPassword(u.password)
 	if err != nil {
 		return err
 	}
 	if err := c.s.CreatUser(&store.UserObject{Id: u.id[:], Username: []byte(u.username), Password: pwHash}); err != nil {
 		return err
 	}
-	if c.usernames == nil {
-		c.usernames = make(map[string][16]byte)
-	}
-	c.usernames[u.username] = u.id
 	return nil
 }
 
 func (c *comands) Loginuser(u user) error {
-	id := u.id
-	if id == ([16]byte{}) {
-		found, ok := c.usernames[u.username]
-		if !ok {
-			return fmt.Errorf("wrong password or username")
-		}
-		id = found
+	if u.id == ([16]byte{}) || u.username == "" || u.password == "" {
+		return fmt.Errorf("id username and password is requard field")
 	}
-	err, userd := c.s.GetuserData(id)
+
+	err, userd := c.s.GetuserData(u.id)
 	if err != nil {
 		return err
 	}
 
-	if string(userd.Username) != u.username || !verifyPassword(userd.Password, u.password) {
-		return fmt.Errorf("wrong password or username")
+	if err := auth.VerifyLogin(u.username, userd.Username, userd.Password, u.password); err != nil {
+		return err
 	}
 
 	userd.Active = true
