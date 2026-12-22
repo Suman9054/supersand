@@ -17,17 +17,18 @@ import (
 
 func makeRecordBytes(typ RecordType, payload []byte, corrupt bool) []byte {
 	var hdr [headerSize]byte
+	hdr[4] = byte(typ)
+	binary.LittleEndian.PutUint16(hdr[5:7], 0) // tests write no key
+	binary.LittleEndian.PutUint32(hdr[7:11], uint32(len(payload)))
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 	crc := crc32.NewIEEE()
-	crc.Write([]byte{byte(typ)})
+	crc.Write(hdr[4:headerSize])
 	crc.Write(payload)
 	sum := crc.Sum32()
 	if corrupt {
 		sum ^= 0xffffffff
 	}
 	binary.LittleEndian.PutUint32(hdr[0:4], sum)
-	hdr[4] = byte(typ)
-	binary.LittleEndian.PutUint16(hdr[5:7], 0) // tests write no key
-	binary.LittleEndian.PutUint32(hdr[7:11], uint32(len(payload)))
 	out := append(hdr[:], payload...)
 	return out
 }
@@ -528,13 +529,14 @@ func TestReadRecordTornHeader(t *testing.T) {
 func TestReadRecordTornPayload(t *testing.T) {
 	// header claims 8-byte payload but only 3 provided
 	var hdr [headerSize]byte
-	crc := crc32.NewIEEE()
-	crc.Write([]byte{byte(TypeData)})
-	crc.Write([]byte("short"))
-	binary.LittleEndian.PutUint32(hdr[0:4], crc.Sum32())
 	hdr[4] = byte(TypeData)
 	binary.LittleEndian.PutUint16(hdr[5:7], 0)
 	binary.LittleEndian.PutUint32(hdr[7:11], 8)
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+	crc := crc32.NewIEEE()
+	crc.Write(hdr[4:headerSize])
+	crc.Write([]byte("short"))
+	binary.LittleEndian.PutUint32(hdr[0:4], crc.Sum32())
 	data := append(hdr[:], []byte("shor")[:3]...) // only 3 of 8 bytes
 	_, err := readOne(t, data)
 	if err != io.EOF {

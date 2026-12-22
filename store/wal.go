@@ -4,7 +4,7 @@
 //	| CRC (4B) | type(1B)  |keylen(2B) |payloadlen(4B)|key(keylen)| payload(payloadlen)|
 //	+----------+-----------+-----------+--------------+-----------+--------------------+
 //
-// CRC is crc32.Checksum over (Type || Payload).
+// CRC is crc32.Checksum over (Type || KeyLen || PayloadLen || Key || Payload). // it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 // Records are grouped into fixed-size segment files so old segments
 // can be truncated/archived independently of the active one.
 package store
@@ -88,11 +88,10 @@ type Walapi interface {
 type WAL struct {
 	mu   sync.Mutex
 	opts Options
-	// offset lookup mape is used to store exat offset location of any
-	// key.it will give o(1) lookup this will halp me to look at the exat location
-	//of the file. to creat index offset after carash restart i dont have store offset value
-	// in the record how thach i am going to re build it.
-	offsetlookup map[[16]byte]int64
+	// offsetlookup maps each key to its exact segment ID and byte offset so
+	// GetRecord works across segment rolls and restarts.
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+	offsetlookup map[[16]byte]recordLoc
 	segments     []segmentMeta // sorted ascending by id
 	active       *os.File
 	bw           *bufio.Writer
@@ -165,6 +164,11 @@ func writeDroppedSeq(dir string, seq uint64) error {
 	return d.Sync()
 }
 
+type recordLoc struct {
+	segID  uint64
+	offset int64
+}
+
 type segmentMeta struct {
 	id   uint64
 	path string
@@ -172,10 +176,13 @@ type segmentMeta struct {
 
 func initwal() Walapi {
 	dir := "~/.config/supersand/db/superdb"
-	if expanded, err := expandHome(dir); err == nil {
-		dir = expanded
+	expanded, err := expandHome(dir)
+	if err != nil {
+
+		slog.Error("wal: expand home", "dir", dir, "err", err)
+		return nil
 	}
-	return initwalWithOptions(dir)
+	return initwalWithOptions(expanded)
 }
 
 // initwalWithOptions opens (or recovers) a WAL at dir. On the rare case that
@@ -246,7 +253,7 @@ func openwal(opts Options) (*WAL, error) {
 
 	var existing int64
 	if len(segs) == 0 {
-		w.offsetlookup = make(map[[16]byte]int64)
+		w.offsetlookup = make(map[[16]byte]recordLoc)
 		w.lastSeq = dropped // nothing on disk, but Truncate may have run before every remaining segment was somehow also removed (e.g. all data truncated) — don't let seq numbering restart from 0
 		if err := w.rollSegment(1); err != nil {
 			return nil, err
@@ -257,11 +264,16 @@ func openwal(opts Options) (*WAL, error) {
 		// records in every remaining prior segment (assumed fully valid —
 		// only the last segment can have a torn tail from a crash mid-write)
 		// plus the valid prefix of the last segment.
+		// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+		recovered := make(map[[16]byte]recordLoc)
 		total := dropped
 		for _, s := range segs[:len(segs)-1] {
-			n, _, _, err := scanSegment(s.path)
+			n, _, segMap, err := scanSegment(s.path)
 			if err != nil {
 				return nil, err
+			}
+			for k, off := range segMap {
+				recovered[k] = recordLoc{segID: s.id, offset: off}
 			}
 			total += n
 		}
@@ -277,6 +289,9 @@ func openwal(opts Options) (*WAL, error) {
 			f.Close()
 			return nil, err
 		}
+		for k, off := range offsetlookup {
+			recovered[k] = recordLoc{segID: last.id, offset: off}
+		}
 		w.lastSeq = total + lastCount
 		if err := f.Truncate(validEnd); err != nil {
 			f.Close()
@@ -289,7 +304,7 @@ func openwal(opts Options) (*WAL, error) {
 		}
 		w.active = f
 		w.bw = bufio.NewWriterSize(f, 64*1024)
-		w.offsetlookup = offsetlookup
+		w.offsetlookup = recovered
 		w.lastoffset = offset
 		w.curSize = validEnd
 		existing = int64(total + lastCount)
