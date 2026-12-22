@@ -14,13 +14,15 @@ import (
 func writeSegRecord(t *testing.T, path string, typ RecordType, key [16]byte, payload []byte) {
 	t.Helper()
 	var hdr [headerSize]byte
-	crc := crc32.NewIEEE()
-	crc.Write([]byte{byte(typ)})
-	crc.Write(payload)
-	binary.LittleEndian.PutUint32(hdr[0:4], crc.Sum32())
 	hdr[4] = byte(typ)
 	binary.LittleEndian.PutUint16(hdr[5:7], uint16(len(key)))
 	binary.LittleEndian.PutUint32(hdr[7:11], uint32(len(payload)))
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+	crc := crc32.NewIEEE()
+	crc.Write(hdr[4:headerSize])
+	crc.Write(key[:])
+	crc.Write(payload)
+	binary.LittleEndian.PutUint32(hdr[0:4], crc.Sum32())
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)

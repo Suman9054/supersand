@@ -18,7 +18,6 @@ type chach[k comparable, v any] struct {
 	minfrequency int
 	m            map[k]*list.Element
 	f            map[int]*list.List
-	list         list.List
 	count        atomic.Int64
 	mu           sync.Mutex
 }
@@ -34,7 +33,6 @@ func newChach(capacity int64) stable[[16]byte, any] {
 		capacity: capacity,
 		m:        map[[16]byte]*list.Element{},
 		f:        map[int]*list.List{},
-		list:     *list.New(),
 	}
 }
 
@@ -61,7 +59,7 @@ func (r *chach[k, v]) Set(key k, value v) {
 
 	if ok {
 		node.Value.(*entry[k, v]).value = value
-		r.m[key] = node
+		r.m[key] = r.updatefreq(node)
 		return
 	}
 
@@ -105,14 +103,13 @@ func (r *chach[k, v]) Remove(key k) bool {
 	if bucket.Len() == 0 {
 		delete(r.f, en.freq)
 		if r.minfrequency == en.freq {
-			go func() {
-				for f, _ := range r.f {
-					if f == 0 || f < r.minfrequency {
-						r.minfrequency = f
-						return
-					}
+			minFreq := 0
+			for f := range r.f {
+				if minFreq == 0 || f < minFreq {
+					minFreq = f
 				}
-			}()
+			}
+			r.minfrequency = minFreq
 		}
 	}
 	return true
@@ -146,6 +143,9 @@ func (r *chach[k, v]) updatefreq(e *list.Element) *list.Element {
 
 func (r *chach[k, v]) handeloverlode() {
 	bucket := r.f[r.minfrequency]
+	if bucket == nil || bucket.Len() == 0 {
+		return
+	}
 	back := bucket.Back()
 	bucket.Remove(back)
 	delete(r.m, back.Value.(*entry[k, v]).key)
