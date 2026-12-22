@@ -79,7 +79,7 @@ func (k *kvm) createVCPU(vcpunumber int) error {
 		vcpufd, err := ioctl(uintptr(k.vmfd), KVM_CREATE_VCPU, uintptr(i))
 		if err != nil {
 			k.closevcpu()
-			return fmt.Errorf(" some thing went worg in vcpu creation")
+			return fmt.Errorf("some thing went worg in vcpu creation: %w", err)
 		}
 		run, err := unix.Mmap(int(vcpufd), 0, int(size),
 			unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
@@ -97,11 +97,12 @@ func (k *kvm) createVCPU(vcpunumber int) error {
 func (k *kvm) closevcpu() {
 	for _, v := range k.vcpus {
 		if err := unix.Munmap(v.run); err != nil {
-			slog.Error("failed to unmap vpu memory")
+			slog.Error("failed to unmap vpu memory", "error", err)
 		}
 
 		if err := unix.Close(v.vcpufd); err != nil {
-			slog.Error("failed to clsoe vcpu", "error:%w", err)
+			slog.Error("failed to clsoe vcpu", "error", err) // it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 		}
 	}
+	k.vcpus = nil // it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 }

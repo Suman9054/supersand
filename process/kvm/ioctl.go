@@ -24,7 +24,14 @@ const (
 	KVM_GET_SREGS              = 0x8138AE83
 	KVM_SET_SREGS              = 0x4138AE84
 	// x86 KVM exit reasons
-	KVM_EXIT_HLT = 5
+	KVM_EXIT_UNKNOWN        = 0
+	KVM_EXIT_EXCEPTION      = 1
+	KVM_EXIT_IO             = 2
+	KVM_EXIT_HLT            = 5
+	KVM_EXIT_MMIO           = 6
+	KVM_EXIT_SHUTDOWN       = 8
+	KVM_EXIT_FAIL_ENTRY     = 9
+	KVM_EXIT_INTERNAL_ERROR = 17
 )
 
 func ioctl(fd uintptr, request uint, arg uintptr) (uintptr, error) {

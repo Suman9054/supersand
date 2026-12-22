@@ -43,39 +43,43 @@ func roundup(x, a uint64) uint64 {
 
 // i need to provide requard ram size in MB
 func (k *kvm) SetupbaseMemory(size int) error {
+	if size <= 0 {
+		return errormem(0, fmt.Errorf("memory size must be > 0 MB, got %d", size))
+	}
+	byteSize := size * 1024 * 1024
 	fd, err := unix.MemfdCreate("kvm base-memory", unix.MFD_CLOEXEC)
 	if err != nil {
-		unix.Close(fd)
 		return errormem(0, err)
 	}
-	if err := unix.Ftruncate(fd, int64(size*1024*1024)); err != nil {
+	if err := unix.Ftruncate(fd, int64(byteSize)); err != nil {
 		unix.Close(fd)
 		return errormem(1, err)
 	}
 
-	ram, errmap := unix.Mmap(fd, 0, size, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
+	ram, errmap := unix.Mmap(fd, 0, byteSize, unix.PROT_READ|unix.PROT_WRITE, unix.MAP_SHARED)
 	if errmap != nil {
 		unix.Close(fd)
-		unix.Munmap(ram)
+		return errormem(2, errmap)
 	}
 	uspaddr := uint64(uintptr(unsafe.Pointer(&ram[0])))
 	usrmemr := &UserMemoryRegion{
 		Slot:          0,
 		Flags:         0,
 		GuestPhysAddr: 0x0,
-		MemorySize:    uint64(size * 1024 * 1024),
+		MemorySize:    uint64(byteSize),
 		UserspaceAddr: uspaddr,
 	}
 	if _, errio := ioctl(uintptr(k.vmfd), KVM_SET_USER_MEMORY_REGION, uintptr(unsafe.Pointer(usrmemr))); errio != nil {
 		unix.Close(fd)
 		unix.Munmap(ram)
-		return errormem(2, errio)
+		return errormem(3, errio)
 	}
 	memoryinfo := kvmbaseMemory{
 		size:          size,
 		memfd:         fd,
 		gestphysaddr:  0x0,
 		userspaceAddr: uspaddr,
+		raw:           ram,
 	}
 	k.memory = memoryinfo
 	return nil

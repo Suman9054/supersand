@@ -51,6 +51,9 @@ type kvm_dtable struct {
 }
 
 func (k *kvm) set_regs(regs []kvm_regs) error {
+	if len(regs) < len(k.vcpus) {
+		return fmt.Errorf("expected at least %d regs entries, got %d", len(k.vcpus), len(regs))
+	}
 	for i, v := range k.vcpus {
 		if _, err := ioctl(uintptr(v.vcpufd), KVM_SET_REGS, uintptr(unsafe.Pointer(&regs[i]))); err != nil {
 			return fmt.Errorf(" some thing went wrong on setting up register for %d vcpu  error:%w", v.vcpufd, err)
@@ -73,7 +76,9 @@ func (k *kvm) get_regs() ([]kvm_regs, error) {
 }
 
 func (k *kvm) setSregs(sregs []kvm_sregs) error {
-
+	if len(sregs) < len(k.vcpus) {
+		return fmt.Errorf("expected at least %d sregs entries, got %d", len(k.vcpus), len(sregs))
+	}
 	for i, v := range k.vcpus {
 		if _, err := ioctl(uintptr(v.vcpufd), KVM_SET_SREGS, uintptr(unsafe.Pointer(&sregs[i]))); err != nil {
 			return fmt.Errorf("not able to set sregisters error:%w", err)

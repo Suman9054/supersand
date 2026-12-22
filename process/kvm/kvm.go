@@ -45,8 +45,30 @@ func (k *kvm) CreateVM() error {
 }
 
 func (k *kvm) Close() error {
-	if err := unix.Close(k.kvmfd); err != nil {
-		return fmt.Errorf("failed to close KVM fd: %w", err)
+	k.closevcpu()
+	if len(k.memory.raw) > 0 {
+		if err := unix.Munmap(k.memory.raw); err != nil {
+			slog.Error("failed to unmap guest memory", "error", err)
+		}
+		k.memory.raw = nil
+	}
+	if k.memory.memfd > 0 {
+		if err := unix.Close(k.memory.memfd); err != nil {
+			slog.Error("failed to close guest memfd", "error", err)
+		}
+		k.memory.memfd = 0
+	}
+	if k.vmfd > 0 {
+		if err := unix.Close(k.vmfd); err != nil {
+			slog.Error("failed to close VM fd", "error", err)
+		}
+		k.vmfd = 0
+	}
+	if k.kvmfd > 0 {
+		if err := unix.Close(k.kvmfd); err != nil {
+			return fmt.Errorf("failed to close KVM fd: %w", err)
+		}
+		k.kvmfd = 0
 	}
 	return nil
 }

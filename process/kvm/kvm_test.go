@@ -1,6 +1,7 @@
 package kvm
 
 import (
+	"encoding/binary"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -94,4 +95,74 @@ func TestKVMSmokeCreateVM(t *testing.T) {
 	if err := k.CreateVM(); err != nil {
 		t.Fatalf("CreateVM: %v", err)
 	}
+}
+
+func TestRunX86AddFromMemory(t *testing.T) {
+	k := newTestVM(t)
+	if err := k.SetupbaseMemory(1); err != nil {
+		t.Fatalf("SetupbaseMemory: %v", err)
+	}
+	if err := k.createVCPU(1); err != nil {
+		t.Fatalf("createVCPU: %v", err)
+	}
+
+	const (
+		codeAddr   = 0x1000
+		numAAddr   = 0x2000
+		numBAddr   = 0x2004
+		resultAddr = 0x2008
+		wantA      = uint16(17)
+		wantB      = uint16(25)
+		wantSum    = wantA + wantB
+	)
+
+	// 16-bit real-mode x86 machine code:
+	//   mov ax, [0x2000]   ; A1 00 20
+	//   add ax, [0x2004]   ; 03 06 04 20
+	//   mov [0x2008], ax   ; A3 08 20
+	//   hlt                ; F4
+	code := []byte{
+		0xA1, 0x00, 0x20,
+		0x03, 0x06, 0x04, 0x20,
+		0xA3, 0x08, 0x20,
+		0xF4,
+	}
+	copy(k.memory.raw[codeAddr:], code)
+	binary.LittleEndian.PutUint16(k.memory.raw[numAAddr:numAAddr+2], wantA)
+	binary.LittleEndian.PutUint16(k.memory.raw[numBAddr:numBAddr+2], wantB)
+	binary.LittleEndian.PutUint16(k.memory.raw[resultAddr:resultAddr+2], 0)
+
+	sregs, err := k.getSregs()
+	if err != nil {
+		t.Fatalf("getSregs: %v", err)
+	}
+	sregs[0].cs.Selector = 0
+	sregs[0].cs.Base = 0
+	sregs[0].ds.Selector = 0
+	sregs[0].ds.Base = 0
+	if err := k.setSregs(sregs); err != nil {
+		t.Fatalf("setSregs: %v", err)
+	}
+
+	regs := []kvm_regs{{
+		rip:    codeAddr,
+		rflags: 0x2,
+	}}
+	if err := k.set_regs(regs); err != nil {
+		t.Fatalf("set_regs: %v", err)
+	}
+
+	before := binary.LittleEndian.Uint16(k.memory.raw[resultAddr : resultAddr+2])
+	t.Logf("BEFORE KVM_RUN: mem[%#x]=%d, mem[%#x]=%d, mem[%#x]=%d", numAAddr, wantA, numBAddr, wantB, resultAddr, before)
+
+	if err := k.Run(0, nil); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	got := binary.LittleEndian.Uint16(k.memory.raw[resultAddr : resultAddr+2])
+	t.Logf("AFTER  KVM_RUN: mem[%#x]=%d (expected %d + %d = %d)", resultAddr, got, wantA, wantB, wantSum)
+	if got != wantSum {
+		t.Fatalf("VERIFY FAILED: guest memory[%#x] = %d, want %d (%d + %d)", resultAddr, got, wantSum, wantA, wantB)
+	}
+	t.Logf("VERIFY PASSED: %d + %d = %d", wantA, wantB, got)
 }

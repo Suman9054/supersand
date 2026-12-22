@@ -9,7 +9,7 @@ import (
 type kvm_irq_chip struct {
 	chip_id uint32
 	pad     uint32
-	chip    []byte
+	chip    [512]byte // i was so lean i just an fucking ideat i dont know what is the genral size of an slice i thing like it can grow upto any limit that s why i have put ther an slice insted of an array of bite but iwas wrong go slices are are fixed range array bites
 }
 
 // kvm intrupt controller
