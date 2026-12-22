@@ -28,18 +28,27 @@ func PrintBanner() {
    ███████║╚██████╔╝██║     ███████╗██║  ██║███████║██║  ██║██║ ╚████║██████╔╝
    ╚══════╝ ╚═════╝ ╚═╝     ╚══════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝╚═╝  ╚═══╝╚═════╝ 
 
-  ⚡  Supersand — Secure Sandbox Runtime  ⚡
-`)
+  ⚡  Supersand — Secure Sandbox Runtime  ⚡`) // it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
 }
 
 func GetTotalRAM() int {
-	data, _ := os.ReadFile("/proc/meminfo")
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
 	lines := strings.Split(string(data), "\n")
 
 	for _, line := range lines {
 		if strings.HasPrefix(line, "MemTotal") {
 			fields := strings.Fields(line)
-			kb, _ := strconv.Atoi(fields[1])
+			if len(fields) < 2 {
+				return 0
+			}
+			kb, err := strconv.Atoi(fields[1])
+			if err != nil {
+				return 0
+			}
 			return kb / 1024
 		}
 	}
@@ -64,5 +73,9 @@ func DecideLimits() int {
 
 	// Final limit = min of both
 	maxContainers := min(maxByRAM, maxByCPU)
+	// it is was wrong he is an human not an coding agent it can be happend it is notrmal thats why we have ai agents
+	if maxContainers < 1 {
+		return 1
+	}
 	return maxContainers
 }
