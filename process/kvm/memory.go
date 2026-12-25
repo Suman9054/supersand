@@ -89,6 +89,18 @@ func errormem(pos int, err error) error {
 	return fmt.Errorf("failed to creat base-memory error no %d error:%w", pos, err)
 }
 
+func (m *kvmbaseMemory) CopyProgramInMemory(program []byte) error {
+	if len(program) > len(m.raw) {
+		return fmt.Errorf("program size in moor than base momory")
+	}
+	num := copy(m.raw, program)
+	if num != len(program) {
+		clear(m.raw[:num])
+		return fmt.Errorf("failed to load full program inside meomory load %d from %d ", num, len(program))
+	}
+	return nil
+}
+
 func (m *memoryPool) getfreememory(size int) (*region, error) {
 	var def region
 	lenth := len(m.free)
