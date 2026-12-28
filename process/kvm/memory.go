@@ -89,16 +89,27 @@ func errormem(pos int, err error) error {
 	return fmt.Errorf("failed to creat base-memory error no %d error:%w", pos, err)
 }
 
-func (m *kvmbaseMemory) CopyProgramInMemory(program []byte) error {
+// it copy an program in to raw memory region it start coping the program at given address if it fails it will clean up the hole program
+func (m *kvmbaseMemory) CopyProgramInMemory(startaddr uint64, program []byte) error {
+	size := uint64(len(m.raw))
 	if len(program) > len(m.raw) {
 		return fmt.Errorf("program size in moor than base momory")
 	}
-	num := copy(m.raw, program)
+
+	if startaddr > size || uint64(len(program)) > size-startaddr {
+		return fmt.Errorf("%d bytes at %#x don't fit in %d bytes of guest memory",
+			len(program), startaddr, size)
+	}
+	num := copy(m.raw[startaddr:], program)
 	if num != len(program) {
-		clear(m.raw[:num])
+		clear(m.raw[startaddr:num])
 		return fmt.Errorf("failed to load full program inside meomory load %d from %d ", num, len(program))
 	}
 	return nil
+}
+
+func (m *kvmbaseMemory) AcessMemory(startaddr, endaddr uint64) []byte {
+	return m.raw[startaddr:endaddr]
 }
 
 func (m *memoryPool) getfreememory(size int) (*region, error) {

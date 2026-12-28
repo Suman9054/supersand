@@ -23,6 +23,10 @@ const (
 	KVM_SET_REGS               = 0x4090AE82
 	KVM_GET_SREGS              = 0x8138AE83
 	KVM_SET_SREGS              = 0x4138AE84
+	KVM_SET_TSS_ADDR           = 0xAE47
+	KVM_SET_IDENTITY_MAP       = 0x4008AE48
+	KVM_CREAT_PIT2             = 0x4040AE77
+
 	// x86 KVM exit reasons
 	KVM_EXIT_UNKNOWN        = 0
 	KVM_EXIT_EXCEPTION      = 1

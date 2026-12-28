@@ -1,10 +1,12 @@
 package kvm
 
 import (
+	"encoding/binary"
 	"fmt"
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/suman9054/supersand/assets"
 	"golang.org/x/sys/unix"
 )
 

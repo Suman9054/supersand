@@ -166,3 +166,18 @@ func TestRunX86AddFromMemory(t *testing.T) {
 	}
 	t.Logf("VERIFY PASSED: %d + %d = %d", wantA, wantB, got)
 }
+
+func TestLoadKurnelInKvm(t *testing.T) {
+	k := newTestVM(t)
+
+	if err := k.SetupbaseMemory(10); err != nil {
+		t.Fatalf("failed to setup base memory %w", err)
+	}
+
+	if err := k.createVCPU(1); err != nil {
+		t.Fatalf("%w", err)
+	}
+	if err := k.setupclock(&kvm_clock_data{clocks: 0}); err != nil {
+		t.Fatalf("%w", err)
+	}
+}
