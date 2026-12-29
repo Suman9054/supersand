@@ -1,6 +1,9 @@
 package virtio
 
-import "io"
+import (
+	"fmt"
+	"io"
+)
 
 const (
 	deviceIDConsole = 3
@@ -65,10 +68,12 @@ func (c *Console) drainTXLocked() bool {
 	for {
 		head, ok, err := q.popAvail(mem)
 		if err != nil || !ok {
+			fmt.Printf("[TX] popAvail err: %w\n", err)
 			return notify
 		}
 		descs, err := q.chain(mem, head)
 		if err != nil {
+			fmt.Printf("[TX] chain err: %w\n", err)
 			return notify
 		}
 		for _, d := range descs {

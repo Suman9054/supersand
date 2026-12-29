@@ -3,6 +3,7 @@ package virtio
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"unsafe"
 )
@@ -111,7 +112,7 @@ func (q *queue) popAvail(mem []byte) (uint16, bool, error) {
 		return 0, false, err
 	}
 	if idx == q.lastAvail {
-		return 0, false, nil
+		return 0, false, fmt.Errorf("idx == lastAvail")
 	}
 	slot := uint64(q.lastAvail % q.size)
 	off := q.availAddr + ringHdrSize + slot*2

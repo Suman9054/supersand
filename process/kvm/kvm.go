@@ -1,23 +1,25 @@
 package kvm
 
 import (
-	"encoding/binary"
 	"fmt"
+	"io"
 	"log/slog"
 
 	"github.com/google/uuid"
-	"github.com/suman9054/supersand/assets"
 	"golang.org/x/sys/unix"
 )
 
 // lets move to kvm based containerization with samll footprint and better performance
 
 type kvm struct {
-	id     uuid.UUID
-	kvmfd  int
-	vmfd   int
-	vcpus  []vcpu
-	memory kvmbaseMemory
+	id      uuid.UUID
+	kvmfd   int
+	vmfd    int
+	vcpus   []vcpu
+	memory  kvmbaseMemory
+	serial  io.Writer
+	com1LCR uint8
+	traced  int
 }
 
 type KVM interface {

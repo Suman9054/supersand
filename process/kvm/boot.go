@@ -9,11 +9,15 @@ import (
 )
 
 const (
-	bootParams = 0x10000
-	cmdlineAt  = 0x20000
-	kernelAt   = 0x100000
-	initrdAt   = 128 << 20
-	cmdline    = "console=ttyS0 earlyprintk=serial reboot=k panic=1 rdinit=/init\x00"
+	bootParams        = 0x10000
+	cmdlineAt         = 0x20000
+	kernelAt          = 0x100000
+	initrdAt          = 128 << 20
+	virtioConsoleAddr = 0xd0000000
+	virtioConsoleSize = 0x1000
+	virtioConsoleIRQ  = 5
+	cmdline           = "console=ttyS0 earlyprintk=serial reboot=k panic=1 rdinit=/init\x00"
+	cmdwithvirtio     = "console=hvc0 virtio_mmio.device=4K@0xd0000000:5 earlyprintk=serial reboot=k panic=1 rdinit=/init\x00"
 )
 
 // it is for 32bit protected mode
@@ -35,7 +39,7 @@ func (k *kvm) setIdentymap(idmap uint64) error {
 }
 
 // i dont know google and every ai says it is abosultly nessagry to boot kurnel.kurnel optimize its internal intrupts using an low frequency clock
-func (k *kvm) creatPTI2(pit [16]byte) error {
+func (k *kvm) creatPTI2(pit [64]byte) error {
 
 	if _, err := ioctl(uintptr(k.vmfd), KVM_CREAT_PIT2, uintptr(unsafe.Pointer(&pit[0]))); err != nil {
 		return fmt.Errorf("unable to creat PIT2 error : %w", err)
@@ -43,11 +47,17 @@ func (k *kvm) creatPTI2(pit [16]byte) error {
 	return nil
 }
 
-func (k *kvm) LoadKurnel(memorysize int, rootfs []byte) error {
+func (k *kvm) LoadKurnel(memorysize int, rootfs []byte, cmd string) error {
 	bz := assets.Akurnel
 	memSize := memorysize << 20
 	if len(bz) < 0x1000 || string(bz[0x202:0x206]) != "HdrS" {
 		return fmt.Errorf("bad kernel image")
+	}
+	if cmd == "" {
+		return fmt.Errorf("kernel cmdline is required")
+	}
+	if cmd[len(cmd)-1] != 0 {
+		cmd += "\x00"
 	}
 	setup := int(bz[0x1f1])
 	if setup == 0 {
@@ -66,7 +76,7 @@ func (k *kvm) LoadKurnel(memorysize int, rootfs []byte) error {
 		return fmt.Errorf("Failde to load rootfs in memory %w", err)
 	}
 
-	if err := k.memory.CopyProgramInMemory(cmdlineAt, []byte(cmdline)); err != nil {
+	if err := k.memory.CopyProgramInMemory(cmdlineAt, []byte(cmd)); err != nil {
 		return fmt.Errorf("failed to load cmd at memory error  %w", err)
 	}
 

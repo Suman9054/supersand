@@ -38,3 +38,20 @@ func (k *kvm) setIrtcState(state *kvm_irq_chip) error {
 	}
 	return nil
 }
+
+type kvmIRQLevel struct {
+	irq   uint32
+	level uint32
+}
+
+func (k *kvm) setIRQLine(irq uint32, assert bool) error {
+	var level uint32
+	if assert {
+		level = 1
+	}
+	req := kvmIRQLevel{irq: irq, level: level}
+	if _, err := ioctl(uintptr(k.vmfd), KVM_IRQ_LINE, uintptr(unsafe.Pointer(&req))); err != nil {
+		return fmt.Errorf("failed to set IRQ line %d: %w", irq, err)
+	}
+	return nil
+}
