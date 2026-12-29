@@ -89,3 +89,26 @@ func TestHandleIOBoundsCheck(t *testing.T) {
 		t.Fatal("expected error for out-of-bounds KVM_EXIT_IO data offset")
 	}
 }
+
+func TestHandelKvmExitsStopsOnHltAndReset(t *testing.T) {
+	k := &kvm{}
+
+	hltRun := make([]byte, kvmRunMinSize)
+	binary.LittleEndian.PutUint32(hltRun[kvmRunExitReasonOff:], KVM_EXIT_HLT)
+	done, err := k.handelKvmExits(hltRun, nil)
+	if err != nil {
+		t.Fatalf("KVM_EXIT_HLT returned unexpected error: %v", err)
+	}
+	if !done {
+		t.Fatal("expected KVM_EXIT_HLT to stop Run loop")
+	}
+
+	resetRun := makeIORun(kvmExitIOOut, 1, i8042CmdPort, 1, []byte{i8042Reset})
+	done, err = k.handelKvmExits(resetRun, nil)
+	if err != nil {
+		t.Fatalf("i8042 reset returned unexpected error: %v", err)
+	}
+	if !done {
+		t.Fatal("expected i8042 reset to stop Run loop")
+	}
+}

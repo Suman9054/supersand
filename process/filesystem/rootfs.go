@@ -45,8 +45,17 @@ func (r *Rootfs) Bytes() []byte {
 func BuildRootfs(initBin []byte) []byte {
 	var r Rootfs
 	r.Dir("dev")
+	r.Dir("dev/pts")
 	r.CharDev("dev/console", 5, 1) // no sudo or mknod needed
-	r.Dir("data")                  // mount point for your file share
+	r.CharDev("dev/null", 1, 3)
+	r.CharDev("dev/zero", 1, 5)
+	r.CharDev("dev/urandom", 1, 9)
+	r.CharDev("dev/kmsg", 1, 11)
+	r.CharDev("dev/hvc0", 229, 0)
+	r.Dir("proc")
+	r.Dir("sys")
+	r.Dir("tmp")
+	r.Dir("data") // mount point for your file share
 	r.File("init", initBin)
 	return r.Bytes()
 }

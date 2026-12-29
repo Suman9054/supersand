@@ -1,9 +1,12 @@
 package kvm
 
 import (
+	"errors"
 	"fmt"
-	"github.com/google/uuid"
+	"log/slog"
 	"unsafe"
+
+	"github.com/google/uuid"
 
 	"golang.org/x/sys/unix"
 )
@@ -110,6 +113,38 @@ func (m *kvmbaseMemory) CopyProgramInMemory(startaddr uint64, program []byte) er
 
 func (m *kvmbaseMemory) AcessMemory(startaddr, endaddr uint64) []byte {
 	return m.raw[startaddr:endaddr]
+}
+
+func (m *kvmbaseMemory) freeAllMeomory() {
+	if len(m.raw) > 0 {
+		if err := unix.Munmap(m.raw); err != nil {
+			slog.Error("failed to unmap guest memory", "error", err)
+		}
+		m.raw = nil
+	}
+	if m.memfd > 0 {
+		if err := unix.Close(m.memfd); err != nil {
+			slog.Error("failed to close guest memfd", "error", err)
+		}
+		m.memfd = 0
+	}
+	m.size = 0
+
+}
+
+func (m *kvmbaseMemory) snapshotMemory() (int, []byte, error) {
+	if m.size <= 0 || len(m.raw) == 0 {
+		return 0, nil, errors.New("kvm: base memory is not initialized")
+	}
+	return m.size, m.raw, nil
+}
+
+func (k *kvm) restoreMemory(snap *KVMSnapshot) error {
+	if err := k.SetupbaseMemory(snap.MemorySizeMB); err != nil {
+		return err
+	}
+	copy(k.memory.raw, snap.Memory)
+	return nil
 }
 
 func (m *memoryPool) getfreememory(size int) (*region, error) {

@@ -30,3 +30,12 @@ func (k *kvm) getclock() (kvm_clock_data, error) {
 	}
 	return defclock, nil
 }
+
+func (k *kvm) snapshotClock() (kvm_clock_data, error) {
+	return k.getclock()
+}
+
+func (k *kvm) restoreClock(snap *KVMSnapshot) error {
+	clock := snap.Clock
+	return k.setupclock(&clock)
+}

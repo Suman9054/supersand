@@ -17,6 +17,7 @@ func (k *kvm) intrupcontroller() error {
 	if _, err := ioctl(uintptr(k.vmfd), KVM_CREATE_IRQCHIP, 0); err != nil {
 		return fmt.Errorf("some thing bad happend on crating intrupcontroler error:%w", err)
 	}
+	k.hasIRQChip = true
 	return nil
 }
 
@@ -54,4 +55,28 @@ func (k *kvm) setIRQLine(irq uint32, assert bool) error {
 		return fmt.Errorf("failed to set IRQ line %d: %w", irq, err)
 	}
 	return nil
+}
+
+func (k *kvm) snapshotIRQChip() (kvm_irq_chip, bool, error) {
+	if !k.hasIRQChip {
+		return kvm_irq_chip{}, false, nil
+	}
+	chip, err := k.getIrtcState()
+	if err != nil {
+		return kvm_irq_chip{}, false, err
+	}
+	return chip, true, nil
+}
+
+func (k *kvm) restoreIRQChip(snap *KVMSnapshot) error {
+	if !snap.HasIRQChip {
+		return nil
+	}
+	if !k.hasIRQChip {
+		if err := k.intrupcontroller(); err != nil {
+			return err
+		}
+	}
+	chip := snap.IRQChip
+	return k.setIrtcState(&chip)
 }

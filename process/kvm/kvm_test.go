@@ -3,14 +3,14 @@ package kvm
 import (
 	"bytes"
 	"encoding/binary"
-	"fmt"
-	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/suman9054/supersand/assets"
 	rootfs "github.com/suman9054/supersand/process/filesystem"
-	"github.com/suman9054/supersand/process/virtio"
+	//"github.com/suman9054/supersand/process/virtio"
 	"golang.org/x/sys/unix"
 )
 
@@ -162,7 +162,7 @@ func TestRunX86AddFromMemory(t *testing.T) {
 	before := binary.LittleEndian.Uint16(k.memory.raw[resultAddr : resultAddr+2])
 	t.Logf("BEFORE KVM_RUN: mem[%#x]=%d, mem[%#x]=%d, mem[%#x]=%d", numAAddr, wantA, numBAddr, wantB, resultAddr, before)
 
-	if err := k.Run(0, nil); err != nil {
+	if err := k.Run(); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 
@@ -264,7 +264,8 @@ func TestBootLinuxKernel(t *testing.T) {
 		t.Fatalf("setupclock: %v", err)
 	}
 
-	initrd := rootfs.BuildRootfs(nil)
+	initBin := buildTestInit(t)
+	initrd := rootfs.BuildRootfs(initBin)
 	if err := k.LoadKurnel(memMB, initrd, cmdline); err != nil {
 		t.Fatalf("LoadKurnel: %v", err)
 	}
@@ -319,9 +320,23 @@ func TestBootLinuxKernel(t *testing.T) {
 		t.Logf("KERNEL SERIAL OUTPUT:\n%s", decodeASCII(bootLog.Bytes()))
 	}()
 
-	if err := k.Run(0, nil); err != nil {
+	if err := k.Run(); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
+}
+
+func buildTestInit(t *testing.T) []byte {
+	t.Helper()
+	outPath := filepath.Join(t.TempDir(), "init")
+	cmd := exec.Command("gcc", "-static", "-O2", "-o", outPath, filepath.Join("test_init", "kvm_testInit.c"))
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("compile test/kvm_testInit.c: %v\n%s", err, out)
+	}
+	initBin, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read compiled init: %v", err)
+	}
+	return initBin
 }
 
 /*

@@ -1,6 +1,7 @@
 package kvm
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"unsafe"
@@ -92,6 +93,31 @@ func (k *kvm) createVCPU(vcpunumber int) error {
 	}
 
 	return nil
+}
+
+func (k *kvm) snapshotVCPUs() ([]kvm_regs, []kvm_sregs, error) {
+	if len(k.vcpus) == 0 {
+		return nil, nil, errors.New("kvm: no vCPU created")
+	}
+	regs, err := k.get_regs()
+	if err != nil {
+		return nil, nil, err
+	}
+	sregs, err := k.getSregs()
+	if err != nil {
+		return nil, nil, err
+	}
+	return regs, sregs, nil
+}
+
+func (k *kvm) restoreVCPUs(snap *KVMSnapshot) error {
+	if err := k.createVCPU(len(snap.Regs)); err != nil {
+		return err
+	}
+	if err := k.setSregs(snap.Sregs); err != nil {
+		return err
+	}
+	return k.set_regs(snap.Regs)
 }
 
 func (k *kvm) closevcpu() {

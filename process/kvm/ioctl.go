@@ -18,7 +18,7 @@ const (
 	KVM_CREATE_IRQCHIP         = 0xAE60
 	KVM_IRQ_LINE               = 0x4008AE61
 	KVM_GET_IRQCHIP            = 0xC208AE62
-	KVM_SET_IRQCHIP            = 0x8008AE63
+	KVM_SET_IRQCHIP            = 0x8208AE63
 	KVM_GET_REGS               = 0x8090AE81
 	KVM_SET_REGS               = 0x4090AE82
 	KVM_GET_SREGS              = 0x8138AE83
